@@ -1,0 +1,6 @@
+{
+  "name": "Job Queue & Notification Service",
+  "description": "Production-ready asynchronous email notification service and job queue backend powered by Express, BullMQ, Redis, MongoDB, and Nodemailer with OpenAPI documentation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
