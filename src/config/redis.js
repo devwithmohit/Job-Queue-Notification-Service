@@ -1,28 +1,9 @@
 import Redis from 'ioredis';
-import { execSync } from 'child_process';
 import { logger } from '../utils/logger.js';
 
-function ensureLocalRedis() {
-  const host = process.env.REDIS_HOST || '127.0.0.1';
-  if (host === '127.0.0.1' || host === 'localhost') {
-    try {
-      execSync('which redis-server && (redis-cli ping || redis-server --daemonize yes)', {
-        stdio: 'ignore',
-        timeout: 3000,
-      });
-    } catch {
-      // Ignored if redis-server is not available or already running
-    }
-  }
-}
+const redisUrl = process.env.REDIS_URL;
 
-// Attempt to start local Redis if host is localhost/127.0.0.1
-ensureLocalRedis();
-
-const redisConfig = {
-  host: process.env.REDIS_HOST || '127.0.0.1',
-  port: parseInt(process.env.REDIS_PORT || '6379', 10),
-  password: process.env.REDIS_PASSWORD || undefined,
+const commonRedisOptions = {
   maxRetriesPerRequest: null, // Required by BullMQ
   enableReadyCheck: false,    // Required by BullMQ
   connectTimeout: 10000,
@@ -35,12 +16,30 @@ const redisConfig = {
   },
 };
 
-export const redisConnection = new Redis(redisConfig);
+let redisConnection;
+
+if (redisUrl) {
+  const isTls = redisUrl.startsWith('rediss://');
+  redisConnection = new Redis(redisUrl, {
+    ...commonRedisOptions,
+    ...(isTls ? { tls: { rejectUnauthorized: false } } : {}),
+  });
+} else {
+  redisConnection = new Redis({
+    host: process.env.REDIS_HOST || '127.0.0.1',
+    port: parseInt(process.env.REDIS_PORT || '6379', 10),
+    password: process.env.REDIS_PASSWORD || undefined,
+    ...commonRedisOptions,
+  });
+}
+
+export { redisConnection };
 
 let redisReady = false;
 
 redisConnection.on('connect', () => {
-  logger.info({ host: redisConfig.host, port: redisConfig.port }, 'Redis connection established');
+  const targetHost = redisUrl ? 'REDIS_URL' : `${process.env.REDIS_HOST || '127.0.0.1'}:${process.env.REDIS_PORT || '6379'}`;
+  logger.info({ target: targetHost }, 'Redis connection established');
 });
 
 redisConnection.on('ready', () => {
@@ -51,7 +50,7 @@ redisConnection.on('ready', () => {
 redisConnection.on('error', (err) => {
   redisReady = false;
   if (err.code === 'ECONNREFUSED') {
-    logger.warn({ host: redisConfig.host, port: redisConfig.port }, 'Redis server connecting...');
+    logger.warn('Redis server connecting...');
   } else {
     logger.error({ err }, 'Redis connection error encountered');
   }
@@ -75,6 +74,8 @@ redisConnection.on('end', () => {
  * Returns current Redis connection status for healthchecks.
  */
 export async function getRedisStatus() {
+  const host = redisConnection.options?.host || process.env.REDIS_HOST || 'redis';
+  const port = redisConnection.options?.port || parseInt(process.env.REDIS_PORT || '6379', 10);
   try {
     const status = redisConnection.status;
     let pingLatencyMs = null;
@@ -86,16 +87,16 @@ export async function getRedisStatus() {
     return {
       status,
       isReady: redisReady || status === 'ready',
-      host: redisConfig.host,
-      port: redisConfig.port,
+      host,
+      port,
       pingLatencyMs,
     };
   } catch (err) {
     return {
       status: redisConnection.status,
       isReady: false,
-      host: redisConfig.host,
-      port: redisConfig.port,
+      host,
+      port,
       error: err.message,
     };
   }

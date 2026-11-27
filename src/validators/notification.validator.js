@@ -66,7 +66,7 @@ export const registerUserSchema = z.object({
     .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
     .regex(/[0-9]/, 'Password must contain at least one number'),
   name: z.string({ required_error: 'Name is required' }).min(2, 'Name must be at least 2 characters').trim(),
-  role: z.enum(['user', 'admin']).default('user'),
+  role: z.string().optional(),
 });
 
 export const loginUserSchema = z.object({

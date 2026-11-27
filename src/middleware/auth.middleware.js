@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 import { User } from '../models/User.js';
 import { logger } from '../utils/logger.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-insecure-jwt-secret-key-replace-in-production-min32chars';
+const JWT_SECRET = process.env.JWT_SECRET;
 
 /**
  * Authentication middleware supporting dual authentication schemes:
@@ -41,6 +41,15 @@ export async function authenticate(req, res, next) {
         status: 'fail',
         statusCode: 401,
         message: 'Authentication required. Please provide a Bearer token or X-API-Key header.',
+      });
+    }
+
+    if (!JWT_SECRET) {
+      logger.error('JWT_SECRET environment variable is not configured');
+      return res.status(500).json({
+        status: 'error',
+        statusCode: 500,
+        message: 'Server authentication configuration error',
       });
     }
 
@@ -122,7 +131,7 @@ export async function optionalAuth(req, res, next) {
       return next();
     }
 
-    if (authHeader && authHeader.startsWith('Bearer ')) {
+    if (authHeader && authHeader.startsWith('Bearer ') && JWT_SECRET) {
       const token = authHeader.split(' ')[1];
       const decoded = jwt.verify(token, JWT_SECRET);
       const user = await User.findById(decoded.id);

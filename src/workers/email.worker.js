@@ -123,6 +123,8 @@ export function startEmailWorker() {
   emailWorkerInstance = new Worker(QUEUE_NAME, processEmailJob, {
     connection: redisConnection,
     concurrency: parseInt(process.env.WORKER_CONCURRENCY || '5', 10),
+    stalledInterval: 300000,
+    drainDelay: 10,
     limiter: {
       max: 50,
       duration: 1000, // 50 emails per second max rate limit

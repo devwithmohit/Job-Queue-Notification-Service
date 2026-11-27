@@ -2,13 +2,16 @@ import jwt from 'jsonwebtoken';
 import { User } from '../models/User.js';
 import { logger } from '../utils/logger.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-insecure-jwt-secret-key-replace-in-production-min32chars';
+const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
 
 /**
  * Sign JWT token for user authentication.
  */
 function signToken(userId, role) {
+  if (!JWT_SECRET) {
+    throw new Error('JWT_SECRET environment variable is missing');
+  }
   return jwt.sign({ id: userId, role }, JWT_SECRET, {
     expiresIn: JWT_EXPIRES_IN,
   });
@@ -19,7 +22,7 @@ function signToken(userId, role) {
  */
 export async function register(req, res, next) {
   try {
-    const { email, password, name, role } = req.body;
+    const { email, password, name } = req.body;
 
     // Check if email is already in use
     const existingUser = await User.findOne({ email });
@@ -31,14 +34,12 @@ export async function register(req, res, next) {
       });
     }
 
-    // First user or explicitly designated admin can have admin role, otherwise standard 'user'
-    const userRole = role === 'admin' ? 'admin' : 'user';
-
+    // Always assign 'user' role by default; ignore any role passed in request body
     const user = new User({
       email,
       password,
       name,
-      role: userRole,
+      role: 'user',
     });
 
     await user.save();

@@ -1,8 +1,6 @@
 import mongoose from 'mongoose';
 import { logger } from '../utils/logger.js';
 
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/notification_service';
-
 const mongooseOptions = {
   serverSelectionTimeoutMS: 5000,
   socketTimeoutMS: 45000,
@@ -12,13 +10,11 @@ const mongooseOptions = {
 };
 
 let isConnected = false;
-let connectionAttempt = 0;
-let memoryServerInstance = null;
 
 // Setup Mongoose connection lifecycle event listeners
 mongoose.connection.on('connected', () => {
   isConnected = true;
-  logger.info({ uri: sanitizeUri(MONGODB_URI) }, 'MongoDB connection established');
+  logger.info({ uri: sanitizeUri(process.env.MONGODB_URI) }, 'MongoDB connection established');
 });
 
 mongoose.connection.on('open', () => {
@@ -41,6 +37,7 @@ mongoose.connection.on('error', (err) => {
 });
 
 function sanitizeUri(uri) {
+  if (!uri) return '';
   try {
     return uri.replace(/\/\/([^:]+):([^@]+)@/, '//$1:****@');
   } catch {
@@ -49,36 +46,20 @@ function sanitizeUri(uri) {
 }
 
 /**
- * Connect to MongoDB with automated exponential backoff retry and in-memory server fallback.
+ * Connect to MongoDB strictly via process.env.MONGODB_URI.
  */
-export async function connectDB(maxRetries = 3) {
-  try {
-    logger.info({ uri: sanitizeUri(MONGODB_URI) }, 'Attempting MongoDB connection...');
-    await mongoose.connect(MONGODB_URI, mongooseOptions);
-    isConnected = true;
-    return mongoose.connection;
-  } catch (err) {
-    logger.warn({ err: err.message }, 'Primary MongoDB connection failed; checking for embedded MongoMemoryServer fallback...');
-
-    // If external or localhost MongoDB is down, launch embedded MongoMemoryServer for full functionality
-    try {
-      const { MongoMemoryServer } = await import('mongodb-memory-server');
-      logger.info('Initializing embedded MongoMemoryServer for development/container runtime...');
-      memoryServerInstance = await MongoMemoryServer.create({
-        instance: {
-          dbName: 'notification_service',
-        },
-      });
-      const memoryUri = `${memoryServerInstance.getUri()}notification_service`;
-      logger.info({ uri: memoryUri }, 'Embedded MongoMemoryServer initialized. Connecting Mongoose...');
-      await mongoose.connect(memoryUri, mongooseOptions);
-      isConnected = true;
-      return mongoose.connection;
-    } catch (memErr) {
-      logger.error({ memErr: memErr.message }, 'Failed to start MongoMemoryServer fallback');
-      throw err;
-    }
+export async function connectDB() {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) {
+    const errorMsg = 'MONGODB_URI environment variable is required to connect to MongoDB. In-memory fallback has been removed.';
+    logger.fatal(errorMsg);
+    throw new Error(errorMsg);
   }
+
+  logger.info({ uri: sanitizeUri(uri) }, 'Attempting MongoDB connection...');
+  await mongoose.connect(uri, mongooseOptions);
+  isConnected = true;
+  return mongoose.connection;
 }
 
 /**
@@ -90,13 +71,6 @@ export async function disconnectDB() {
     await mongoose.connection.close(false);
     isConnected = false;
     logger.info('MongoDB connection closed successfully');
-  }
-
-  if (memoryServerInstance) {
-    logger.info('Stopping embedded MongoMemoryServer...');
-    await memoryServerInstance.stop();
-    memoryServerInstance = null;
-    logger.info('Embedded MongoMemoryServer stopped');
   }
 }
 

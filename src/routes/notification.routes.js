@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import * as notificationController from '../controllers/notification.controller.js';
 import { validate } from '../middleware/validate.middleware.js';
-import { authenticate, optionalAuth } from '../middleware/auth.middleware.js';
+import { authenticate } from '../middleware/auth.middleware.js';
 import {
   createNotificationSchema,
   notificationQuerySchema,
@@ -9,6 +9,9 @@ import {
 } from '../validators/notification.validator.js';
 
 const router = Router();
+
+// Protect all /api/notifications routes with authentication middleware
+router.use(authenticate);
 
 /**
  * @openapi
@@ -58,7 +61,6 @@ const router = Router();
  */
 router.post(
   '/',
-  optionalAuth,
   validate(createNotificationSchema, 'body'),
   notificationController.createNotification
 );
@@ -69,6 +71,9 @@ router.post(
  *   get:
  *     summary: Query paginated list of notifications with filters
  *     tags: [Notifications]
+ *     security:
+ *       - BearerAuth: []
+ *       - ApiKeyAuth: []
  *     parameters:
  *       - in: query
  *         name: page
@@ -88,6 +93,8 @@ router.post(
  *     responses:
  *       200:
  *         description: Paginated notification list
+ *       401:
+ *         description: Unauthorized
  */
 router.get(
   '/',
@@ -101,6 +108,9 @@ router.get(
  *   get:
  *     summary: Retrieve detailed notification and live BullMQ job status by ID
  *     tags: [Notifications]
+ *     security:
+ *       - BearerAuth: []
+ *       - ApiKeyAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -109,6 +119,8 @@ router.get(
  *     responses:
  *       200:
  *         description: Notification details
+ *       401:
+ *         description: Unauthorized
  *       404:
  *         description: Notification not found
  */
@@ -124,6 +136,9 @@ router.get(
  *   post:
  *     summary: Cancel a delayed, scheduled, or waiting notification job
  *     tags: [Notifications]
+ *     security:
+ *       - BearerAuth: []
+ *       - ApiKeyAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -134,6 +149,8 @@ router.get(
  *         description: Job cancelled successfully
  *       400:
  *         description: Cannot cancel job (already active or finished)
+ *       401:
+ *         description: Unauthorized
  *       404:
  *         description: Notification not found
  */
@@ -149,6 +166,9 @@ router.post(
  *   post:
  *     summary: Manually trigger retry for a failed notification job
  *     tags: [Notifications]
+ *     security:
+ *       - BearerAuth: []
+ *       - ApiKeyAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -159,6 +179,8 @@ router.post(
  *         description: Notification re-enqueued for retry
  *       400:
  *         description: Notification is not in FAILED state
+ *       401:
+ *         description: Unauthorized
  *       404:
  *         description: Notification not found
  */

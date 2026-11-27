@@ -23,7 +23,6 @@ const router = Router();
  *               email: { type: string, format: email, example: "developer@example.com" }
  *               password: { type: string, minLength: 8, example: "SecurePass123!" }
  *               name: { type: string, example: "Alex Developer" }
- *               role: { type: string, enum: [user, admin], default: "user" }
  *     responses:
  *       201:
  *         description: User registered successfully

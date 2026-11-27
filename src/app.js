@@ -98,7 +98,7 @@ app.get('/', (req, res) => {
         <h3 style="color: #e2e8f0; margin-top: 32px;">Quickstart API Endpoints</h3>
         <pre># 1. Register Account / Obtain JWT
 POST /api/auth/register
-Body: { "email": "admin@example.com", "password": "AdminPassword123!", "name": "Admin", "role": "admin" }
+Body: { "email": "user@example.com", "password": "UserPassword123!", "name": "User" }
 
 # 2. Enqueue Immediate or Delayed Email
 POST /api/notifications
